@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 import jwt
+from fastapi.responses import JSONResponse
 
 app = FastAPI()
 
@@ -21,6 +22,9 @@ AUDIENCE = "tds-ehhz1c99.apps.exam.local"
 
 class TokenRequest(BaseModel):
     token: str
+@app.get("/")
+def home():
+    return {"message": "JWT Verification API is running"}
 
 @app.post("/verify")
 def verify(request: TokenRequest):
@@ -41,7 +45,7 @@ def verify(request: TokenRequest):
         }
 
     except Exception:
-        raise HTTPException(
-            status_code=401,
-            detail={"valid": False}
-        )
+        return JSONResponse(
+          status_code=401,
+          content={"valid": False}
+    )
