@@ -1,9 +1,65 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Query
+from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 import jwt
-from fastapi.responses import JSONResponse
+import uuid
+import time
 
 app = FastAPI()
+
+# ---------------------------
+# Question 1 Configuration
+# ---------------------------
+
+EMAIL = "23f1000323@ds.study.iitm.ac.in"
+ALLOWED_ORIGIN = "https://dash-6qf5vf.example.com"
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[ALLOWED_ORIGIN],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+class HeaderMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        start = time.perf_counter()
+
+        response = await call_next(request)
+
+        response.headers["X-Request-ID"] = str(uuid.uuid4())
+        response.headers["X-Process-Time"] = f"{time.perf_counter()-start:.6f}"
+
+        return response
+
+app.add_middleware(HeaderMiddleware)
+
+
+@app.get("/")
+def home():
+    return {"message": "API Running"}
+
+
+@app.get("/stats")
+def stats(values: str = Query(...)):
+    nums = [int(x.strip()) for x in values.split(",") if x.strip()]
+
+    return {
+        "email": EMAIL,
+        "count": len(nums),
+        "sum": sum(nums),
+        "min": min(nums),
+        "max": max(nums),
+        "mean": sum(nums) / len(nums),
+    }
+
+
+# ---------------------------
+# Question 2 Configuration
+# ---------------------------
 
 PUBLIC_KEY = """
 -----BEGIN PUBLIC KEY-----
@@ -20,11 +76,10 @@ dQIDAQAB
 ISSUER = "https://idp.exam.local"
 AUDIENCE = "tds-ehhz1c99.apps.exam.local"
 
+
 class TokenRequest(BaseModel):
     token: str
-@app.get("/")
-def home():
-    return {"message": "JWT Verification API is running"}
+
 
 @app.post("/verify")
 def verify(request: TokenRequest):
@@ -46,6 +101,6 @@ def verify(request: TokenRequest):
 
     except Exception:
         return JSONResponse(
-          status_code=401,
-          content={"valid": False}
-    )
+            status_code=401,
+            content={"valid": False},
+        )
